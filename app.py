@@ -16,7 +16,7 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-DATA_ZIP = Path(__file__).parent / "data_dashboard_streamlit.zip"
+DATA_ZIP = Path(__file__).parent / "data_dashboard_streamlit (2).zip"
 
 # Palet warna konsisten
 NAVY = "#14284F"
