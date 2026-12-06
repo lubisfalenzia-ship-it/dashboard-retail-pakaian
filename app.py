@@ -135,7 +135,6 @@ with st.sidebar:
         ["Overview", "Customer Segmentation", "Sentiment Analysis", "Model Evaluation"],
         label_visibility="collapsed"
     )
-    )
 
     cluster_options = sorted(sales["Cluster"].dropna().unique().tolist()) if "Cluster" in sales else []
     if page in ["Overview", "Customer Segmentation"] and cluster_options:
