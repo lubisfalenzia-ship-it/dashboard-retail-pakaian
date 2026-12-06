@@ -37,37 +37,36 @@ st.markdown("""
         background: linear-gradient(180deg, #14284F 0%, #1C3767 100%);
         border-right: 1px solid rgba(255,255,255,.12);
     }
-    section[data-testid="stSidebar"] .block-container { padding: 1.35rem .9rem 1.5rem; }
-    section[data-testid="stSidebar"] h1,
-    section[data-testid="stSidebar"] h2,
-    section[data-testid="stSidebar"] h3,
-    section[data-testid="stSidebar"] p,
+    section[data-testid="stSidebar"] .block-container { padding: .85rem .85rem 1rem; }
+    section[data-testid="stSidebar"] h1, section[data-testid="stSidebar"] h2,
+    section[data-testid="stSidebar"] h3, section[data-testid="stSidebar"] p,
     section[data-testid="stSidebar"] label { color: #FFFFFF; }
     section[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p { color: #C5D2E6 !important; }
     section[data-testid="stSidebar"] [data-testid="stRadio"] > label,
     section[data-testid="stSidebar"] [data-testid="stMultiSelect"] > label { color: #DCE7F7 !important; font-weight: 650; }
-    section[data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"] label {
-        background: rgba(255,255,255,.075); border: 1px solid rgba(255,255,255,.12);
-        border-radius: 11px; padding: .55rem .7rem; margin: .22rem 0;
+    section[data-testid="stSidebar"] div[role="radiogroup"] { gap: .32rem; }
+    section[data-testid="stSidebar"] div[role="radiogroup"] label {
+        background: rgba(255,255,255,.075); border: 1px solid rgba(255,255,255,.13);
+        border-radius: 12px; padding: .52rem .68rem; margin: 0;
         transition: background .15s ease, border .15s ease;
     }
-    section[data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"] label:hover {
+    section[data-testid="stSidebar"] div[role="radiogroup"] label:hover {
         background: rgba(255,255,255,.15); border-color: rgba(255,255,255,.35);
     }
     section[data-testid="stSidebar"] [data-testid="stMultiSelect"] div[data-baseweb="select"] > div {
         background: rgba(255,255,255,.10); border: 1px solid rgba(255,255,255,.24); border-radius: 10px;
     }
     section[data-testid="stSidebar"] [data-testid="stMultiSelect"] span { color: #FFFFFF !important; }
-    .sidebar-card { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.15); border-radius: 14px; padding: 13px 14px; margin: 10px 0; }
-    .sidebar-card-title { color: #FFFFFF; font-weight: 700; margin-bottom: 5px; }
-    .sidebar-card-copy { color: #C5D2E6; font-size: .82rem; line-height: 1.5; }
-    .block-container { padding-top: 1.6rem; padding-bottom: 2rem; }
+    .sidebar-card { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.15); border-radius: 13px; padding: 11px 12px; margin: 8px 0; }
+    .sidebar-card-title { color: #FFFFFF; font-weight: 700; margin-bottom: 4px; }
+    .sidebar-card-copy { color: #C5D2E6; font-size: .80rem; line-height: 1.45; }
+    .block-container { padding-top: .8rem; padding-bottom: 1.2rem; }
     h1, h2, h3 { color: #172D55; }
-    div[data-testid="stMetric"] { background: white; border: 1px solid #E2EAF7; padding: 16px 18px; border-radius: 16px; box-shadow: 0 3px 12px rgba(30,60,110,.05); }
+    div[data-testid="stMetric"] { background: white; border: 1px solid #E2EAF7; padding: 12px 15px; border-radius: 15px; box-shadow: 0 3px 12px rgba(30,60,110,.05); }
     div[data-testid="stMetricLabel"] p { color: #63748E; }
     div[data-testid="stMetricValue"] { color: #172D55; }
-    .small-note { color: #66758D; font-size: 0.88rem; }
-    div[data-testid="stPlotlyChart"] { background: white; border: 1px solid #E3EAF5; border-radius: 15px; padding: 8px; }
+    .small-note { color: #66758D; font-size: 0.85rem; margin-bottom: .25rem; }
+    div[data-testid="stPlotlyChart"] { background: white; border: 1px solid #E3EAF5; border-radius: 14px; padding: 5px; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -117,46 +116,49 @@ if "Sentiment" in reviews.columns:
 # ---------------------------------------------------------
 # SIDEBAR & FILTER
 # ---------------------------------------------------------
+cluster_options = sorted(sales["Cluster"].dropna().unique().tolist()) if "Cluster" in sales else []
+cluster_labels = {
+    "0": "Cluster 0 · Higher Spend / Every 3 Months",
+    "1": "Cluster 1 · Lower Spend / Annually",
+}
+
+def cluster_label(value):
+    return cluster_labels.get(str(value), f"Cluster {value}")
+
 with st.sidebar:
     st.markdown("# 🛍️ Retail Analytics")
     st.caption("BIG DATA ANALYTICS · KELOMPOK 3")
-    st.markdown("<div class='sidebar-card'><div class='sidebar-card-title'>Navigasi</div><div class='sidebar-card-copy'>Pilih halaman analisis yang ingin dijelajahi.</div></div>", unsafe_allow_html=True)
+
+    if cluster_options:
+        st.markdown("<div class='sidebar-card'><div class='sidebar-card-title'>🔎 Segment pelanggan</div><div class='sidebar-card-copy'>Pilih satu atau beberapa segmen untuk memfilter analisis pelanggan.</div></div>", unsafe_allow_html=True)
+        selected_clusters = st.multiselect(
+            "Cluster pelanggan",
+            options=cluster_options,
+            default=cluster_options,
+            format_func=cluster_label,
+            key="cluster_filter",
+            help="Pilih Cluster 0, Cluster 1, atau keduanya. Pilihan ini memfilter data segmentasi pelanggan."
+        )
+    else:
+        selected_clusters = []
+
+    st.markdown("<div class='sidebar-card'><div class='sidebar-card-title'>Navigasi</div></div>", unsafe_allow_html=True)
     page = st.radio(
         "MENU UTAMA",
         ["Overview", "Customer Segmentation", "Sentiment Analysis", "Model Evaluation"],
         label_visibility="collapsed"
     )
-
-    cluster_options = sorted(sales["Cluster"].dropna().unique().tolist()) if "Cluster" in sales else []
-    if page in ["Overview", "Customer Segmentation"] and cluster_options:
-        st.markdown("<div class='sidebar-card'><div class='sidebar-card-title'>🔎 Filter Segmentasi</div><div class='sidebar-card-copy'>Pilih satu cluster untuk melihat segmen tertentu, atau pilih keduanya untuk membandingkan seluruh pelanggan.</div></div>", unsafe_allow_html=True)
-        selected_clusters = st.multiselect(
-            "Cluster pelanggan",
-            options=cluster_options,
-            default=cluster_options,
-            key="cluster_filter",
-            help="Kamu bisa memilih Cluster 0 saja, Cluster 1 saja, atau keduanya."
-        )
-    else:
-        selected_clusters = cluster_options
-
     st.markdown("<div class='sidebar-card'><div class='sidebar-card-title'>Tentang proyek</div><div class='sidebar-card-copy'>Segmentasi pelanggan dan analisis sentimen ulasan pada retail pakaian.<br><br>Sumber: hasil pengolahan notebook kelompok.</div></div>", unsafe_allow_html=True)
 
-st.markdown("### 📊 Dashboard Analisis Retail")
-st.title("Retail Analytics Dashboard")
-st.markdown("Segmentasi Pelanggan dan Analisis Sentimen Ulasan pada Retail Pakaian")
-
-sales_filtered = sales[sales["Cluster"].isin(selected_clusters)].copy() if "Cluster" in sales else sales.copy()
-if "Cluster" in sales and not selected_clusters:
-    st.warning("Pilih minimal satu cluster pada panel Filter Segmentasi di sidebar.")
+sales_filtered = sales[sales["Cluster"].astype(str).isin([str(x) for x in selected_clusters])].copy() if "Cluster" in sales else sales.copy()
 
 # ---------------------------------------------------------
 # HELPERS
 # ---------------------------------------------------------
-def chart_layout(fig, height=360):
+def chart_layout(fig, height=300):
     fig.update_layout(
         height=height,
-        margin=dict(l=18, r=18, t=55, b=25),
+        margin=dict(l=14, r=14, t=38, b=22),
         paper_bgcolor="white",
         plot_bgcolor="white",
         font=dict(family="Arial", color=NAVY),
@@ -176,6 +178,8 @@ def section_title(title, description=None):
 # OVERVIEW
 # ---------------------------------------------------------
 if page == "Overview":
+    st.header("📊 Overview")
+    st.caption("Ringkasan segmentasi pelanggan dan analisis sentimen retail pakaian.")
     total_customers = len(sales_filtered)
     total_reviews = len(reviews)
     n_clusters = sales["Cluster"].nunique() if "Cluster" in sales else 0
@@ -238,14 +242,16 @@ elif page == "Customer Segmentation":
     st.caption("Eksplorasi dataset shopping trends dan hasil clustering K-Means.")
 
     if sales_filtered.empty:
-        st.info("Belum ada cluster yang dipilih. Pilih Cluster 0 atau Cluster 1 pada sidebar untuk menampilkan analisis.")
+        st.info("Belum ada cluster yang dipilih. Pilih minimal satu segmen pada sidebar.")
         st.stop()
 
     if {"Age", "Purchase Amount (USD)", "Previous Purchases"}.issubset(sales_filtered.columns):
-        a, b, c = st.columns(3)
+        a, b, c, d = st.columns(4)
         a.metric("Rata-rata usia", f"{sales_filtered['Age'].mean():.1f} tahun")
         b.metric("Rata-rata pembelian", f"${sales_filtered['Purchase Amount (USD)'].mean():.2f}")
-        c.metric("Rata-rata pembelian sebelumnya", f"{sales_filtered['Previous Purchases'].mean():.1f}")
+        c.metric("Rata-rata pembelian sebelumnya", f"{sales_filtered['Previous Purchases'].mean():.1f} kali")
+        share = (len(sales_filtered) / len(sales) * 100) if len(sales) else 0
+        d.metric("Total pelanggan terpilih", f"{len(sales_filtered):,}".replace(",", "."), f"{share:.1f}% dari total")
 
     c1, c2 = st.columns(2)
     with c1:
@@ -254,13 +260,17 @@ elif page == "Customer Segmentation":
             cat = sales_filtered["Category"].value_counts().rename_axis("Kategori").reset_index(name="Jumlah")
             fig = px.bar(cat, x="Kategori", y="Jumlah", color="Kategori",
                          color_discrete_sequence=[BLUE, TEAL, PURPLE, ORANGE], text_auto=True)
-            st.plotly_chart(chart_layout(fig), use_container_width=True)
+            st.plotly_chart(chart_layout(fig, 300), use_container_width=True)
     with c2:
         section_title("Metode pembayaran", "Sebaran metode pembayaran dalam dataset belanja.")
         if "Payment Method" in sales_filtered.columns:
-            pay = sales_filtered["Payment Method"].value_counts().rename_axis("Metode").reset_index(name="Jumlah")
-            fig = px.pie(pay, names="Metode", values="Jumlah", hole=.45)
-            st.plotly_chart(chart_layout(fig), use_container_width=True)
+            pay = (sales_filtered["Payment Method"].value_counts()
+                   .rename_axis("Metode").reset_index(name="Jumlah")
+                   .sort_values("Jumlah", ascending=True))
+            fig = px.bar(pay, x="Jumlah", y="Metode", orientation="h",
+                         text="Jumlah", color="Jumlah", color_continuous_scale=["#B8D8F0", TEAL])
+            fig.update_layout(coloraxis_showscale=False)
+            st.plotly_chart(chart_layout(fig, 300), use_container_width=True)
 
     st.markdown("---")
     section_title("Evaluasi jumlah cluster", "Elbow Method dan Silhouette Score sesuai pengujian K-Means di notebook.")
