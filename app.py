@@ -1,133 +1,389 @@
-
 import streamlit as st
 import pandas as pd
+import numpy as np
 import plotly.express as px
+import plotly.graph_objects as go
 import zipfile
 from pathlib import Path
 
-# Konfigurasi halaman
+# ---------------------------------------------------------
+# KONFIGURASI
+# ---------------------------------------------------------
 st.set_page_config(
-    page_title="Dashboard Retail Pakaian",
+    page_title="Retail Analytics Dashboard",
     page_icon="🛍️",
-    layout="wide"
+    layout="wide",
+    initial_sidebar_state="expanded"
 )
 
-st.title("🛍️ Dashboard Analisis Retail Pakaian")
-st.subheader("Segmentasi Pelanggan dan Analisis Sentimen Ulasan")
+DATA_ZIP = Path(__file__).parent / "data_dashboard_streamlit.zip"
 
-# Membaca data dari file ZIP
-ZIP_PATH = Path(__file__).parent / "data_dashboard_streamlit.zip"
+# Palet warna konsisten
+NAVY = "#14284F"
+BLUE = "#2878D0"
+TEAL = "#19AFAE"
+PURPLE = "#8960D8"
+ORANGE = "#F2A541"
+RED = "#E85D68"
+BG = "#F4F7FC"
 
+# ---------------------------------------------------------
+# STYLE
+# ---------------------------------------------------------
+st.markdown("""
+<style>
+    .stApp { background: #F4F7FC; }
+    section[data-testid="stSidebar"] {
+        background: linear-gradient(180deg, #14284F 0%, #1C3767 100%);
+    }
+    section[data-testid="stSidebar"] * { color: #FFFFFF !important; }
+    .block-container { padding-top: 1.6rem; padding-bottom: 2rem; }
+    h1, h2, h3 { color: #172D55; }
+    div[data-testid="stMetric"] {
+        background: white; border: 1px solid #E2EAF7;
+        padding: 16px 18px; border-radius: 16px;
+        box-shadow: 0 3px 12px rgba(30,60,110,.05);
+    }
+    div[data-testid="stMetricLabel"] p { color: #63748E; }
+    div[data-testid="stMetricValue"] { color: #172D55; }
+    .small-note { color: #66758D; font-size: 0.88rem; }
+    div[data-testid="stPlotlyChart"] {
+        background: white; border: 1px solid #E3EAF5;
+        border-radius: 15px; padding: 8px;
+    }
+</style>
+""", unsafe_allow_html=True)
+
+# ---------------------------------------------------------
+# BACA DATA DARI ZIP
+# ---------------------------------------------------------
 @st.cache_data
-def load_data():
-    with zipfile.ZipFile(ZIP_PATH, "r") as z:
-        df_cluster = pd.read_csv(z.open("data_cluster.csv"))
-        df_reviews = pd.read_csv(z.open("data_sentimen.csv"))
-        df_model = pd.read_csv(z.open("perbandingan_model.csv"))
-    return df_cluster, df_reviews, df_model
+def load_data(zip_path):
+    with zipfile.ZipFile(zip_path, "r") as z:
+        names = set(z.namelist())
+
+        def read_csv(name, required=True):
+            if name not in names:
+                if required:
+                    raise FileNotFoundError(
+                        f"File {name} tidak ditemukan di dalam ZIP. "
+                        "Jalankan sel ekspor dashboard di Google Colab."
+                    )
+                return pd.DataFrame()
+            return pd.read_csv(z.open(name))
+
+        sales = read_csv("dashboard_sales.csv")
+        reviews = read_csv("dashboard_reviews.csv")
+        elbow = read_csv("dashboard_elbow.csv", required=False)
+        comparison = read_csv("dashboard_model_comparison.csv", required=False)
+        predictions = read_csv("dashboard_predictions.csv", required=False)
+        importance = read_csv("dashboard_feature_importance.csv", required=False)
+        return sales, reviews, elbow, comparison, predictions, importance
 
 try:
-    df_cluster, df_reviews, df_model = load_data()
+    if not DATA_ZIP.exists():
+        st.error("File data_dashboard_streamlit.zip belum ada di folder repository.")
+        st.info("Upload ZIP hasil ekspor dari Google Colab ke repository GitHub yang sama dengan app.py.")
+        st.stop()
 
-    # Ringkasan KPI
-    col1, col2, col3 = st.columns(3)
-
-    col1.metric("Total Pelanggan", len(df_cluster))
-    col2.metric("Jumlah Cluster", df_cluster["Cluster"].nunique())
-    col3.metric("Total Ulasan", len(df_reviews))
-
-    st.divider()
-
-    # Grafik 1: Distribusi pelanggan
-    st.subheader("1. Distribusi Pelanggan Berdasarkan Cluster")
-    jumlah_cluster = (
-        df_cluster["Cluster"].value_counts().sort_index()
-        .rename_axis("Cluster")
-        .reset_index(name="Jumlah Pelanggan")
-    )
-
-    fig1 = px.bar(
-        jumlah_cluster,
-        x="Cluster",
-        y="Jumlah Pelanggan",
-        color="Cluster",
-        title="Jumlah Pelanggan pada Setiap Cluster"
-    )
-    st.plotly_chart(fig1, use_container_width=True)
-
-    # Grafik 2: Rata-rata pembelian
-    st.subheader("2. Rata-rata Nilai Pembelian per Cluster")
-    rata_pembelian = (
-        df_cluster.groupby("Cluster", as_index=False)
-        ["Purchase Amount (USD)"].mean()
-    )
-
-    fig2 = px.bar(
-        rata_pembelian,
-        x="Cluster",
-        y="Purchase Amount (USD)",
-        color="Cluster",
-        title="Rata-rata Pembelian (USD)"
-    )
-    st.plotly_chart(fig2, use_container_width=True)
-
-    # Grafik 3: Distribusi sentimen
-    st.subheader("3. Distribusi Sentimen Ulasan")
-    jumlah_sentimen = (
-        df_reviews["Sentiment"].value_counts()
-        .rename_axis("Sentimen")
-        .reset_index(name="Jumlah")
-    )
-
-    fig3 = px.pie(
-        jumlah_sentimen,
-        names="Sentimen",
-        values="Jumlah",
-        hole=0.4,
-        title="Persentase Sentimen Pelanggan"
-    )
-    st.plotly_chart(fig3, use_container_width=True)
-
-    # Grafik 4: Perbandingan model
-    st.subheader("4. Perbandingan Performa Model Machine Learning")
-    metrik = ["Accuracy", "Precision", "Recall", "F1-Score"]
-
-    df_long = df_model.melt(
-        id_vars="Model",
-        value_vars=metrik,
-        var_name="Metrik",
-        value_name="Nilai"
-    )
-
-    fig4 = px.bar(
-        df_long,
-        x="Metrik",
-        y="Nilai",
-        color="Model",
-        barmode="group",
-        title="Perbandingan Random Forest dan Naive Bayes"
-    )
-    fig4.update_yaxes(range=[0, 1])
-    st.plotly_chart(fig4, use_container_width=True)
-
-    # Insight dan rekomendasi
-    st.divider()
-    st.header("📌 Insight dan Rekomendasi")
-
-    st.markdown("""
-    **Insight Segmentasi Pelanggan**
-    - Cluster 0 memiliki rata-rata pembelian lebih tinggi.
-    - Cluster 1 memiliki rata-rata pembelian lebih rendah.
-
-    **Rekomendasi Bisnis**
-    - Cluster 0: berikan program loyalitas dan penawaran eksklusif.
-    - Cluster 1: berikan promo, diskon, dan paket bundling.
-
-    **Analisis Sentimen**
-    - Distribusi sentimen dapat digunakan untuk memahami tanggapan pelanggan
-      terhadap produk dan layanan retail.
-    """)
-
+    sales, reviews, elbow, comparison, predictions, importance = load_data(DATA_ZIP)
 except Exception as e:
-    st.error(f"Terjadi kesalahan saat membaca data: {e}")
-    st.info("Pastikan file ZIP dan ketiga file CSV di dalamnya tersedia di repository.")
+    st.error(f"Data belum berhasil dibaca: {e}")
+    st.stop()
+
+# Pastikan tipe data yang diperlukan
+if "Cluster" in sales.columns:
+    sales["Cluster"] = sales["Cluster"].astype(str)
+if "Sentiment" in reviews.columns:
+    reviews["Sentiment"] = reviews["Sentiment"].astype(str)
+
+# ---------------------------------------------------------
+# SIDEBAR & FILTER
+# ---------------------------------------------------------
+with st.sidebar:
+    st.markdown("# 🛍️ Retail Analytics")
+    st.caption("BIG DATA ANALYTICS · KELOMPOK 3")
+    st.markdown("---")
+    page = st.radio(
+        "NAVIGASI",
+        ["Overview", "Customer Segmentation", "Sentiment Analysis", "Model Evaluation"],
+        label_visibility="visible"
+    )
+    st.markdown("---")
+    st.caption("Segmentasi pelanggan dan analisis sentimen ulasan pada retail pakaian")
+    st.caption("Sumber: hasil pengolahan notebook kelompok")
+
+st.markdown("### 📊 Dashboard Analisis Retail")
+st.title("Retail Analytics Dashboard")
+st.markdown("Segmentasi Pelanggan dan Analisis Sentimen Ulasan pada Retail Pakaian")
+
+# Filter cluster digunakan pada halaman segmentasi dan overview
+cluster_options = sorted(sales["Cluster"].dropna().unique().tolist()) if "Cluster" in sales else []
+selected_clusters = st.multiselect(
+    "Filter Cluster",
+    options=cluster_options,
+    default=cluster_options,
+    help="Pilih satu atau lebih cluster untuk memfilter visualisasi segmentasi."
+)
+
+sales_filtered = sales[sales["Cluster"].isin(selected_clusters)].copy() if "Cluster" in sales else sales.copy()
+
+# ---------------------------------------------------------
+# HELPERS
+# ---------------------------------------------------------
+def chart_layout(fig, height=360):
+    fig.update_layout(
+        height=height,
+        margin=dict(l=18, r=18, t=55, b=25),
+        paper_bgcolor="white",
+        plot_bgcolor="white",
+        font=dict(family="Arial", color=NAVY),
+        legend_title_text=""
+    )
+    fig.update_xaxes(showgrid=False)
+    fig.update_yaxes(gridcolor="#E8EEF7")
+    return fig
+
+def section_title(title, description=None):
+    st.subheader(title)
+    if description:
+        st.markdown(f"<div class='small-note'>{description}</div>", unsafe_allow_html=True)
+
+
+# ---------------------------------------------------------
+# OVERVIEW
+# ---------------------------------------------------------
+if page == "Overview":
+    total_customers = len(sales)
+    total_reviews = len(reviews)
+    n_clusters = sales["Cluster"].nunique() if "Cluster" in sales else 0
+    n_models = comparison["Model"].nunique() if "Model" in comparison.columns else 2
+
+    k1, k2, k3, k4 = st.columns(4)
+    k1.metric("👥 Total Pelanggan", f"{total_customers:,}".replace(",", "."))
+    k2.metric("💬 Total Ulasan", f"{total_reviews:,}".replace(",", "."))
+    k3.metric("🔷 Jumlah Cluster", n_clusters)
+    k4.metric("🧠 Model ML", n_models)
+
+    st.markdown("---")
+    st.markdown("#### Ringkasan hasil analisis")
+    left, right = st.columns(2)
+
+    with left:
+        section_title("Jumlah pelanggan per cluster", "Hasil K-Means pada dataset shopping trends.")
+        if "Cluster" in sales:
+            count_cluster = sales["Cluster"].value_counts().sort_index().rename_axis("Cluster").reset_index(name="Jumlah Pelanggan")
+            fig = px.bar(count_cluster, x="Cluster", y="Jumlah Pelanggan", color="Cluster",
+                         color_discrete_sequence=[BLUE, TEAL, PURPLE, ORANGE], text_auto=True)
+            st.plotly_chart(chart_layout(fig, 330), use_container_width=True)
+
+    with right:
+        section_title("Rata-rata nilai pembelian", "Purchase Amount (USD) berdasarkan cluster.")
+        if {"Cluster", "Purchase Amount (USD)"}.issubset(sales.columns):
+            avg = sales.groupby("Cluster", as_index=False)["Purchase Amount (USD)"].mean()
+            fig = px.bar(avg, x="Cluster", y="Purchase Amount (USD)", color="Cluster",
+                         color_discrete_sequence=[BLUE, TEAL, PURPLE, ORANGE], text_auto=".2f")
+            st.plotly_chart(chart_layout(fig, 330), use_container_width=True)
+
+    left, right = st.columns(2)
+    with left:
+        section_title("Distribusi sentimen", "Label sentimen diturunkan dari rating: 1–2 negatif, 3 netral, 4–5 positif.")
+        if "Sentiment" in reviews:
+            sent = reviews["Sentiment"].value_counts().rename_axis("Sentimen").reset_index(name="Jumlah")
+            order = [x for x in ["Positif", "Netral", "Negatif"] if x in sent["Sentimen"].tolist()]
+            fig = px.pie(sent, names="Sentimen", values="Jumlah", hole=.58,
+                         color="Sentimen",
+                         color_discrete_map={"Positif": TEAL, "Netral": ORANGE, "Negatif": RED},
+                         category_orders={"Sentimen": order})
+            st.plotly_chart(chart_layout(fig, 330), use_container_width=True)
+
+    with right:
+        section_title("Perbandingan accuracy model", "Evaluasi model menggunakan data testing yang sama.")
+        if {"Model", "Accuracy"}.issubset(comparison.columns):
+            fig = px.bar(comparison, x="Model", y="Accuracy", color="Model",
+                         color_discrete_sequence=[BLUE, PURPLE], text_auto=".3f")
+            fig.update_yaxes(range=[0, 1], tickformat=".0%")
+            st.plotly_chart(chart_layout(fig, 330), use_container_width=True)
+    with st.expander("ℹ️ Tentang dashboard dan sumber data"):
+        st.write("Dashboard ini merangkum hasil EDA, customer segmentation menggunakan K-Means, serta klasifikasi sentimen menggunakan TF-IDF, Random Forest, dan Multinomial Naive Bayes.")
+        st.write("Dataset shopping trends dan ecommerce reviews tidak memiliki kunci penghubung dan dianalisis secara terpisah.")
+
+# ---------------------------------------------------------
+# CUSTOMER SEGMENTATION
+# ---------------------------------------------------------
+elif page == "Customer Segmentation":
+    st.header("👥 Customer Segmentation")
+    st.caption("Eksplorasi dataset shopping trends dan hasil clustering K-Means.")
+
+    if {"Age", "Purchase Amount (USD)", "Previous Purchases"}.issubset(sales.columns):
+        a, b, c = st.columns(3)
+        a.metric("Rata-rata usia", f"{sales['Age'].mean():.1f} tahun")
+        b.metric("Rata-rata pembelian", f"${sales['Purchase Amount (USD)'].mean():.2f}")
+        c.metric("Rata-rata pembelian sebelumnya", f"{sales['Previous Purchases'].mean():.1f}")
+
+    c1, c2 = st.columns(2)
+    with c1:
+        section_title("Distribusi kategori pakaian", "Jumlah transaksi pada setiap kategori.")
+        if "Category" in sales:
+            cat = sales["Category"].value_counts().rename_axis("Kategori").reset_index(name="Jumlah")
+            fig = px.bar(cat, x="Kategori", y="Jumlah", color="Kategori",
+                         color_discrete_sequence=[BLUE, TEAL, PURPLE, ORANGE], text_auto=True)
+            st.plotly_chart(chart_layout(fig), use_container_width=True)
+    with c2:
+        section_title("Metode pembayaran", "Sebaran metode pembayaran dalam dataset belanja.")
+        if "Payment Method" in sales:
+            pay = sales["Payment Method"].value_counts().rename_axis("Metode").reset_index(name="Jumlah")
+            fig = px.pie(pay, names="Metode", values="Jumlah", hole=.45)
+            st.plotly_chart(chart_layout(fig), use_container_width=True)
+
+    st.markdown("---")
+    section_title("Evaluasi jumlah cluster", "Elbow Method dan Silhouette Score sesuai pengujian K-Means di notebook.")
+    if not elbow.empty and {"Jumlah Cluster (k)", "Inertia", "Silhouette Score"}.issubset(elbow.columns):
+        x1, x2 = st.columns(2)
+        with x1:
+            fig = px.line(elbow, x="Jumlah Cluster (k)", y="Inertia", markers=True,
+                          title="Elbow Method")
+            st.plotly_chart(chart_layout(fig, 320), use_container_width=True)
+        with x2:
+            fig = px.line(elbow, x="Jumlah Cluster (k)", y="Silhouette Score", markers=True,
+                          title="Silhouette Score")
+            st.plotly_chart(chart_layout(fig, 320), use_container_width=True)
+    else:
+        st.info("Data evaluasi Elbow dan Silhouette belum tersedia pada file ekspor. Jalankan sel ekspor tambahan di Colab.")
+
+    st.markdown("---")
+    section_title("Peta segmentasi pelanggan", "Sumbu X: Purchase Amount (USD) · Sumbu Y: Previous Purchases.")
+    if {"Purchase Amount (USD)", "Previous Purchases", "Cluster"}.issubset(sales_filtered.columns):
+        fig = px.scatter(sales_filtered, x="Purchase Amount (USD)", y="Previous Purchases",
+                         color="Cluster", opacity=.65,
+                         color_discrete_sequence=[BLUE, TEAL, PURPLE, ORANGE],
+                         hover_data=[c for c in ["Customer ID", "Frequency of Purchases", "Age"] if c in sales_filtered.columns])
+        st.plotly_chart(chart_layout(fig, 470), use_container_width=True)
+
+    c1, c2 = st.columns(2)
+    with c1:
+        section_title("Profil numerik setiap cluster")
+        numeric_cols = [c for c in ["Purchase Amount (USD)", "Previous Purchases", "Age"] if c in sales_filtered.columns]
+        if numeric_cols and "Cluster" in sales_filtered:
+            st.dataframe(sales_filtered.groupby("Cluster")[numeric_cols].mean().round(2), use_container_width=True)
+    with c2:
+        section_title("Frekuensi pembelian berdasarkan cluster")
+        if {"Frequency of Purchases", "Cluster"}.issubset(sales_filtered.columns):
+            freq = pd.crosstab(sales_filtered["Frequency of Purchases"], sales_filtered["Cluster"]).reset_index()
+            freq_long = freq.melt(id_vars="Frequency of Purchases", var_name="Cluster", value_name="Jumlah Pelanggan")
+            fig = px.bar(freq_long, x="Frequency of Purchases", y="Jumlah Pelanggan", color="Cluster", barmode="group")
+            fig.update_xaxes(tickangle=-30)
+            st.plotly_chart(chart_layout(fig, 380), use_container_width=True)
+    with st.expander("ℹ️ Bagaimana membaca hasil K-Means?"):
+        st.write("K-Means mengelompokkan pelanggan berdasarkan Purchase Amount (USD), Previous Purchases, dan Frequency of Purchases. Customer ID hanya digunakan sebagai identitas, bukan fitur model.")
+
+# ---------------------------------------------------------
+# SENTIMENT ANALYSIS
+# ---------------------------------------------------------
+elif page == "Sentiment Analysis":
+    st.header("💬 Sentiment Analysis")
+    st.caption("Eksplorasi dataset ecommerce reviews dan distribusi label sentimen.")
+
+    if "Sentiment" in reviews:
+        sentiments = ["Semua"] + [x for x in ["Positif", "Netral", "Negatif"] if x in reviews["Sentiment"].unique()]
+        selected_sentiment = st.selectbox("Filter sentimen", sentiments)
+        rev_view = reviews.copy() if selected_sentiment == "Semua" else reviews[reviews["Sentiment"] == selected_sentiment].copy()
+
+        c1, c2, c3 = st.columns(3)
+        c1.metric("Total ulasan", f"{len(reviews):,}".replace(",", "."))
+        c2.metric("Ulasan ditampilkan", f"{len(rev_view):,}".replace(",", "."))
+        c3.metric("Rata-rata rating", f"{reviews['Rating'].mean():.2f}/5" if "Rating" in reviews else "—")
+
+        left, right = st.columns(2)
+        with left:
+            section_title("Proporsi sentimen", "Sentimen diturunkan dari rating, bukan anotasi manual.")
+            sent = reviews["Sentiment"].value_counts().rename_axis("Sentimen").reset_index(name="Jumlah")
+            fig = px.pie(sent, names="Sentimen", values="Jumlah", hole=.5,
+                         color="Sentimen", color_discrete_map={"Positif": TEAL, "Netral": ORANGE, "Negatif": RED})
+            st.plotly_chart(chart_layout(fig), use_container_width=True)
+        with right:
+            section_title("Distribusi rating")
+            if "Rating" in reviews:
+                rating = reviews["Rating"].value_counts().sort_index().rename_axis("Rating").reset_index(name="Jumlah")
+                fig = px.bar(rating, x="Rating", y="Jumlah", color="Rating",
+                             color_continuous_scale="Tealgrn", text_auto=True)
+                st.plotly_chart(chart_layout(fig), use_container_width=True)
+
+        left, right = st.columns(2)
+        with left:
+            section_title("Distribusi panjang ulasan", "Jumlah kata pada setiap ulasan.")
+            if "Word Count" in rev_view:
+                fig = px.histogram(rev_view, x="Word Count", nbins=30, color_discrete_sequence=[PURPLE])
+                st.plotly_chart(chart_layout(fig), use_container_width=True)
+            elif "Review Text" in rev_view:
+                rev_view["Word Count"] = rev_view["Review Text"].fillna("").astype(str).str.split().str.len()
+                fig = px.histogram(rev_view, x="Word Count", nbins=30, color_discrete_sequence=[PURPLE])
+                st.plotly_chart(chart_layout(fig), use_container_width=True)
+        with right:
+            section_title("Kata yang sering muncul", "Frekuensi kata dari teks ulasan yang telah dibersihkan.")
+            if "Review Text" in rev_view:
+                from collections import Counter
+                import re
+                words = Counter()
+                for txt in rev_view["Review Text"].dropna().astype(str):
+                    words.update(re.findall(r"\b[a-zA-Z]{3,}\b", txt.lower()))
+                common = pd.DataFrame(words.most_common(15), columns=["Kata", "Frekuensi"])
+                if not common.empty:
+                    fig = px.bar(common.sort_values("Frekuensi"), x="Frekuensi", y="Kata",
+                                 orientation="h", color="Frekuensi", color_continuous_scale="Teal")
+                    st.plotly_chart(chart_layout(fig, 380), use_container_width=True)
+
+        with st.expander("🔎 Lihat contoh ulasan"):
+            cols = [c for c in ["Review Text", "Rating", "Sentiment"] if c in rev_view.columns]
+            if cols:
+                st.dataframe(rev_view[cols].head(20), use_container_width=True)
+    else:
+        st.warning("Kolom Sentiment belum tersedia di data ulasan. Jalankan sel ekspor tambahan di Colab.")
+
+# ---------------------------------------------------------
+# MODEL EVALUATION
+# ---------------------------------------------------------
+elif page == "Model Evaluation":
+    st.header("🧠 Model Evaluation")
+    st.caption("Evaluasi klasifikasi sentimen menggunakan TF-IDF, Random Forest, dan Multinomial Naive Bayes.")
+
+    if not comparison.empty and "Model" in comparison.columns:
+        metric_cols = [c for c in ["Accuracy", "Precision", "Recall", "F1-Score"] if c in comparison.columns]
+        if metric_cols:
+            melted = comparison.melt(id_vars="Model", value_vars=metric_cols, var_name="Metrik", value_name="Nilai")
+            fig = px.bar(melted, x="Metrik", y="Nilai", color="Model", barmode="group",
+                         text_auto=".3f", color_discrete_sequence=[BLUE, PURPLE])
+            fig.update_yaxes(range=[0, 1], tickformat=".0%")
+            st.plotly_chart(chart_layout(fig, 420), use_container_width=True)
+            st.dataframe(comparison.style.format({c: "{:.4f}" for c in metric_cols}), use_container_width=True)
+
+    c1, c2 = st.columns(2)
+    with c1:
+        section_title("Confusion matrix — Random Forest")
+        if not predictions.empty and {"Label Aktual", "Hasil Prediksi"}.issubset(predictions.columns):
+            labels = ["Negatif", "Netral", "Positif"]
+            cm = pd.crosstab(
+                pd.Categorical(predictions["Label Aktual"], categories=labels),
+                pd.Categorical(predictions["Hasil Prediksi"], categories=labels),
+                rownames=["Aktual"], colnames=["Prediksi"], dropna=False
+            )
+            fig = px.imshow(cm, text_auto=True, aspect="auto", color_continuous_scale="Blues")
+            st.plotly_chart(chart_layout(fig, 390), use_container_width=True)
+        else:
+            st.info("File prediksi untuk confusion matrix belum tersedia.")
+    with c2:
+        section_title("15 fitur teks terpenting — Random Forest")
+        if not importance.empty and {"Kata/Frasa", "Feature Importance"}.issubset(importance.columns):
+            imp = importance.sort_values("Feature Importance")
+            fig = px.bar(imp, x="Feature Importance", y="Kata/Frasa", orientation="h",
+                         color="Feature Importance", color_continuous_scale="Purples")
+            st.plotly_chart(chart_layout(fig, 390), use_container_width=True)
+        else:
+            st.info("Data feature importance belum tersedia pada file ekspor.")
+
+    with st.expander("ℹ️ Metodologi pemodelan"):
+        st.write("Teks ulasan direpresentasikan menggunakan TF-IDF dengan max_features=5000 dan ngram_range=(1, 2). Data dibagi menjadi 80% training dan 20% testing menggunakan stratified sampling.")
+        st.write("Random Forest menggunakan 200 estimator, random_state=42, dan class_weight='balanced'. Model pembanding adalah Multinomial Naive Bayes.")
+        st.write("Metrik yang ditampilkan adalah Accuracy, Macro Precision, Macro Recall, dan Macro F1-Score.")
+st.markdown("---")
+st.markdown("<div style='text-align:center;color:#77869D;font-size:0.82rem'>Retail Analytics Dashboard · Kelompok 3 · Big Data Analytics</div>", unsafe_allow_html=True)
