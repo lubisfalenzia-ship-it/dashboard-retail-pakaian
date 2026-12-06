@@ -66,12 +66,12 @@ st.markdown("""
     .block-container {
         padding-top: 3rem !important;
         padding-bottom: 2rem !important;
-}
-
-.main .block-container h1 {
-    margin-top: 0.5rem !important;
-    line-height: 1.3 !important;
-}    h1, h2, h3 { color: #172D55; }
+    }
+    .main .block-container h1 {
+        margin-top: 0.5rem !important;
+        line-height: 1.3 !important;
+    }
+    h1, h2, h3 { color: #172D55; }
     div[data-testid="stMetric"] { background: white; border: 1px solid #E2EAF7; padding: 16px 18px; border-radius: 16px; box-shadow: 0 3px 12px rgba(30,60,110,.05); }
     div[data-testid="stMetricLabel"] p { color: #63748E; }
     div[data-testid="stMetricValue"] { color: #172D55; }
@@ -152,7 +152,8 @@ with st.sidebar:
     st.markdown("<div class='sidebar-card'><div class='sidebar-card-title'>Tentang proyek</div><div class='sidebar-card-copy'>Segmentasi pelanggan dan analisis sentimen ulasan pada retail pakaian.<br><br>Sumber: hasil pengolahan notebook kelompok.</div></div>", unsafe_allow_html=True)
 
 # Judul halaman aktif menjadi pembuka konten utama; header dashboard berulang dihapus.
-st.markdown(f"<div class='page-title'>{page}</div>", unsafe_allow_html=True)
+page_title = "Retail Analytics" if page == "Overview" else page
+st.markdown(f"<div class='page-title'>{page_title}</div>", unsafe_allow_html=True)
 
 sales_filtered = sales[sales["Cluster"].isin(selected_clusters)].copy() if "Cluster" in sales else sales.copy()
 if "Cluster" in sales and not selected_clusters:
@@ -183,7 +184,7 @@ def section_title(title, description=None):
 # ---------------------------------------------------------
 # OVERVIEW
 # ---------------------------------------------------------
-if page == "Retail Analytics":
+if page == "Overview":
     total_customers = len(sales_filtered)
     total_reviews = len(reviews)
     n_clusters = sales["Cluster"].nunique() if "Cluster" in sales else 0
