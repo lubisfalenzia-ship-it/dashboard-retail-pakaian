@@ -63,8 +63,15 @@ st.markdown("""
     .sidebar-card { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.15); border-radius: 14px; padding: 13px 14px; margin: 10px 0; }
     .sidebar-card-title { color: #FFFFFF; font-weight: 700; margin-bottom: 5px; }
     .sidebar-card-copy { color: #C5D2E6; font-size: .82rem; line-height: 1.5; }
-    .block-container { padding-top: 1.6rem; padding-bottom: 2rem; }
-    h1, h2, h3 { color: #172D55; }
+    .block-container {
+        padding-top: 3rem !important;
+        padding-bottom: 2rem !important;
+}
+
+.main .block-container h1 {
+    margin-top: 0.5rem !important;
+    line-height: 1.3 !important;
+}    h1, h2, h3 { color: #172D55; }
     div[data-testid="stMetric"] { background: white; border: 1px solid #E2EAF7; padding: 16px 18px; border-radius: 16px; box-shadow: 0 3px 12px rgba(30,60,110,.05); }
     div[data-testid="stMetricLabel"] p { color: #63748E; }
     div[data-testid="stMetricValue"] { color: #172D55; }
