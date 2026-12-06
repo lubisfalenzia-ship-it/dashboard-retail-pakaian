@@ -127,13 +127,14 @@ if "Sentiment" in reviews.columns:
 # SIDEBAR & FILTER
 # ---------------------------------------------------------
 with st.sidebar:
-    st.markdown("<div class='brand-title'>🛍️ Retail Analytics</div>", unsafe_allow_html=True)
+    st.markdown("# 🛍️ Dashboard")
     st.caption("BIG DATA ANALYTICS · KELOMPOK 3")
-    st.markdown("<div class='sidebar-card'><div class='sidebar-card-title'>Navigasi</div><div class='sidebar-card-copy'>Pilih halaman analisis yang ingin dijelajahi.</div></div>", unsafe_allow_html=True)
+
     page = st.radio(
         "MENU UTAMA",
         ["Overview", "Customer Segmentation", "Sentiment Analysis", "Model Evaluation"],
         label_visibility="collapsed"
+    )
     )
 
     cluster_options = sorted(sales["Cluster"].dropna().unique().tolist()) if "Cluster" in sales else []
@@ -183,7 +184,7 @@ def section_title(title, description=None):
 # ---------------------------------------------------------
 # OVERVIEW
 # ---------------------------------------------------------
-if page == "Overview":
+if page == "Retail Analytics":
     total_customers = len(sales_filtered)
     total_reviews = len(reviews)
     n_clusters = sales["Cluster"].nunique() if "Cluster" in sales else 0
