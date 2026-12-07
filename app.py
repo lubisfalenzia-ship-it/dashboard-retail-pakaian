@@ -458,19 +458,31 @@ elif page == "Sentiment Analysis":
                     fig.update_layout(bargap=0.05)
                     show(fig, 380, legend=False)
         with right:
-            with card("Kata yang sering muncul", "Frekuensi kata dari teks ulasan."):
+            with card("Word Cloud", "Visualisasi kata yang sering muncul dalam ulasan."):
                 if "Review Text" in rev_view:
-                    words = Counter()
-                    for txt in rev_view["Review Text"].dropna().astype(str):
-                        words.update(re.findall(r"\b[a-zA-Z]{3,}\b", txt.lower()))
-                    common = pd.DataFrame(words.most_common(15), columns=["Kata", "Frekuensi"])
-                    if not common.empty:
-                        fig = px.bar(common.sort_values("Frekuensi"), x="Frekuensi", y="Kata",
-                                     orientation="h", color="Frekuensi", color_continuous_scale="Teal")
-                        fig.update_coloraxes(showscale=False)
-                        fig.update_xaxes(showgrid=True, gridcolor=GRID)
-                        fig.update_yaxes(showgrid=False)
-                        show(fig, 380, legend=False)
+                from wordcloud import WordCloud
+                import matplotlib.pyplot as plt
+
+                    text = " ".join(
+                rev_view["Review Text"].dropna().astype(str)
+            )
+
+            if text.strip():
+                wordcloud = WordCloud(
+                    width=1000,
+                    height=500,
+                    background_color="white",
+                    colormap="viridis"
+                ).generate(text)
+
+                fig, ax = plt.subplots(figsize=(12, 5))
+                ax.imshow(wordcloud, interpolation="bilinear")
+                ax.axis("off")
+
+                st.pyplot(fig, use_container_width=True)
+                plt.close(fig)
+            else:
+                st.info("Tidak ada teks ulasan untuk ditampilkan.")
 
         with st.expander("🔎 Lihat contoh ulasan"):
             cols = [c for c in ["Review Text", "Rating", "Sentiment"] if c in rev_view.columns]
