@@ -460,29 +460,29 @@ elif page == "Sentiment Analysis":
         with right:
             with card("Word Cloud", "Visualisasi kata yang sering muncul dalam ulasan."):
                 if "Review Text" in rev_view:
-                from wordcloud import WordCloud
-                import matplotlib.pyplot as plt
+                    from wordcloud import WordCloud
+                    import matplotlib.pyplot as plt
 
                     text = " ".join(
-                rev_view["Review Text"].dropna().astype(str)
-            )
+                        rev_view["Review Text"].dropna().astype(str)
+                    )
 
-            if text.strip():
-                wordcloud = WordCloud(
-                    width=1000,
-                    height=500,
-                    background_color="white",
-                    colormap="viridis"
-                ).generate(text)
+                    if text.strip():
+                        wordcloud = WordCloud(
+                            width=1000,
+                            height=500,
+                            background_color="white",
+                            colormap="viridis"
+                        ).generate(text)
 
-                fig, ax = plt.subplots(figsize=(12, 5))
-                ax.imshow(wordcloud, interpolation="bilinear")
-                ax.axis("off")
+                        fig, ax = plt.subplots(figsize=(12, 5))
+                        ax.imshow(wordcloud, interpolation="bilinear")
+                        ax.axis("off")
 
-                st.pyplot(fig, use_container_width=True)
-                plt.close(fig)
-            else:
-                st.info("Tidak ada teks ulasan untuk ditampilkan.")
+                        st.pyplot(fig, use_container_width=True)
+                        plt.close(fig)
+                    else:
+                        st.info("Tidak ada teks ulasan untuk ditampilkan.")
 
         with st.expander("🔎 Lihat contoh ulasan"):
             cols = [c for c in ["Review Text", "Rating", "Sentiment"] if c in rev_view.columns]
