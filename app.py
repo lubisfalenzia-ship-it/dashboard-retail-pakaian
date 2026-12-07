@@ -21,7 +21,7 @@ st.set_page_config(
 
 # Cari file ZIP otomatis (nama dengan spasi/kurung seperti "(3)" juga terbaca)
 _zip_candidates = sorted(Path(__file__).parent.glob("data_dashboard_streamlit*.zip"))
-DATA_ZIP = _zip_candidates[0] if _zip_candidates else Path(__file__).parent / "data_dashboard_streamlit.zip"
+DATA_ZIP = _zip_candidates[0] if _zip_candidates else Path(__file__).parent / "data_dashboard_streamlit (3).zip"
 
 # Palet warna konsisten
 NAVY = "#14284F"
